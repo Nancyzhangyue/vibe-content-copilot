@@ -1,0 +1,26 @@
+{
+  "id": "S-03",
+  "display_name": "技能学习·AI办公",
+  "track": "技能学习",
+  "category": "技能成长",
+  "substyle_name": "AI 工具办公体",
+  "content_type": "图文",
+  "content_type_hint": "图文适合 AI 工具步骤清单；配图效果类帖子入库须保留文字步骤，图片可注明见原帖",
+  "blogger_type": "AI 效率博主（Claude/Codex + PPT skill 实操分享）",
+  "beginner_friendly_reason": "5 步清单 + 总结要点，有文字大纲即可从零让 AI 做 PPT",
+  "target_audience": "需要做 PPT 的打工人、学生、自媒体创作者",
+  "match_keywords": [
+    "AI",
+    "办公",
+    "效率",
+    "PPT",
+    "Claude",
+    "副业",
+    "学习",
+    "分析",
+    "技能"
+  ],
+  "difficulty": "低",
+  "growth_speed": "快",
+  "post": "标题：我以为大家都知道｜如何用 AI 做漂亮可编辑 PPT\n\n我在评论区分享后被很多人追问，这里简单说一下，真的非常简单。\n\n【1. 用什么 AI？】\nClaude 可以做 PPT 格式，Codex 也可以——凡是能生成 PPT、会写代码的 AI 都行。\n本质上是 AI 会写一段 Python 脚本帮你生成 .pptx。\n\n【2. 用什么 Skill / 模板？】\n使用 @张咋啦 博主的 PPT skill。\n可去博主主页查看，或 GitHub 搜 zarazhang 的 frontend-slides。\n\n【3. Skill 是 HTML 的，怎么用到 PPT？】\n博主的 skill 针对 HTML，用到 PPT 里时可以：\n只让 AI 根据 skill 给出具体方案（字体、色号、风格），但不执行；\n再把这套方案复制给 AI，让它按方案生成 PPT，而不是 HTML。\n\n【4. 从「0」开始做，别让它改旧 PPT】\n最好只准备文字大纲，让 AI 从头生成整份 PPT。\n不要把已有初版丢给它微调——AI 很难越改越好。\n一次性把准备工作做全再执行；微调往往会破坏原有模板。\n（AI 通过 Python 做 PPT，你给的旧文件要先「翻译」成脚本再生成，中间有损失。）\n\n【5. 风格不够？可以甩参考图】\n和第 4 点不冲突：第 4 点是别在旧稿上改；第 5 点是给一张目标风格的参考图，让 AI 按风格「重生」一份新的。\n效果大概 70%～80% 接近参考，Claude 试验如此，Codex 可能更好。\n\n【总结要点】\n· 要原生：原材料（文字大纲）准备好，从头让 AI 一次性写\n· 要有审美参考：用博主 skill 或自己搜的参考图，否则 AI 审美容易翻车\n\n【补充 ps】\n直接改旧 PPT 效果不好，但「加新的一页」很 OK。\n小组 PPT 可以：截图让它做需要的几页；或下载整份 PPT 让它插入新页。\n让它生「新的」都不错，别让它改人做的旧模板；文字微调自己手动改更稳。\n（若 PPT 本身就是 AI 做的，基于它改会相对容易。）\n\n#ppt #PPT制作 #ai"
+}

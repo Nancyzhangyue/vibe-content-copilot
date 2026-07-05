@@ -1,0 +1,82 @@
+[
+  {
+    "id": "D-01",
+    "display_name": "穿搭分享·学生平价OOTD",
+    "track": "穿搭分享"
+  },
+  {
+    "id": "D-02",
+    "display_name": "穿搭分享·一套一公式",
+    "track": "穿搭分享"
+  },
+  {
+    "id": "D-03",
+    "display_name": "穿搭分享·通勤场景",
+    "track": "穿搭分享"
+  },
+  {
+    "id": "D-04",
+    "display_name": "穿搭分享·风格单品种草",
+    "track": "穿搭分享"
+  },
+  {
+    "id": "G-01",
+    "display_name": "干货教程·0粉起号",
+    "track": "干货教程"
+  },
+  {
+    "id": "G-02",
+    "display_name": "干货教程·标题公式",
+    "track": "干货教程"
+  },
+  {
+    "id": "G-03",
+    "display_name": "干货教程·避坑清单",
+    "track": "干货教程"
+  },
+  {
+    "id": "G-04",
+    "display_name": "干货教程·赛道定位",
+    "track": "干货教程"
+  },
+  {
+    "id": "E-01",
+    "display_name": "情绪共鸣·年龄焦虑",
+    "track": "情绪共鸣"
+  },
+  {
+    "id": "E-02",
+    "display_name": "情绪共鸣·破防叙事",
+    "track": "情绪共鸣"
+  },
+  {
+    "id": "E-03",
+    "display_name": "情绪共鸣·写给同类人",
+    "track": "情绪共鸣"
+  },
+  {
+    "id": "E-04",
+    "display_name": "情绪共鸣·反内卷",
+    "track": "情绪共鸣"
+  },
+  {
+    "id": "S-01",
+    "display_name": "技能学习·剪辑入门",
+    "track": "技能学习"
+  },
+  {
+    "id": "S-02",
+    "display_name": "技能学习·学习路径",
+    "track": "技能学习"
+  },
+  {
+    "id": "S-03",
+    "display_name": "技能学习·AI办公",
+    "track": "技能学习"
+  },
+  {
+    "id": "S-04",
+    "display_name": "技能学习·英语方法",
+    "track": "技能学习"
+  }
+]
