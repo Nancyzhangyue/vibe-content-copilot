@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 RECOMMEND_HEADING = re.compile(r"###\s*🎯\s*推荐\s*([123])[：:]\s*(.+?)\s*$", re.M)
-RECOMMEND_FIELDS = ("匹配度", "子风格", "推荐理由", "起号难度", "成长速度", "内容形态提示")
+RECOMMEND_FIELDS = ("匹配度", "子风格", "推荐理由", "时间投入", "起号难度", "成长速度", "内容形态提示")
 
 TEMPLATE_SECTIONS = (
     "### 📌 标题模板库",

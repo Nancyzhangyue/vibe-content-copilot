@@ -9,6 +9,56 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 INDEX_PATH = DATA_DIR / "index.json"
 POSTS_DIR = DATA_DIR / "posts"
 
+# ── 规则权重（兴趣 / 技能 / 目标同级；身份看时间契合；关键词补充）──
+SCORE_INTEREST = 15
+SCORE_SKILL = 15
+SCORE_GOAL_EXACT = 15
+SCORE_GOAL_PREFIX = 12
+SCORE_KEYWORD = 5
+
+IDENTITY_TIME_CAPACITY = {
+    "学生": "充裕",
+    "自由职业": "充裕",
+    "上班族": "紧张",
+    "转行": "适中",
+}
+
+TIME_FIT_SCORE = {
+    ("充裕", "低"): 10,
+    ("充裕", "中"): 12,
+    ("充裕", "高"): 15,
+    ("适中", "低"): 12,
+    ("适中", "中"): 12,
+    ("适中", "高"): 8,
+    ("紧张", "低"): 15,
+    ("紧张", "中"): 8,
+    ("紧张", "高"): 3,
+}
+
+INTEREST_MAP = {
+    "穿搭": ["D-"],
+    "美妆": ["D-"],
+    "学习成长": ["G-", "S-", "E-"],
+    "副业赚钱": ["G-"],
+    "情绪表达": ["E-"],
+    "Vlog生活": ["S-01", "S-02", "D-"],
+}
+
+SKILL_MAP = {
+    "写作能力": ["G-", "E-"],
+    "审美能力": ["D-"],
+    "表达能力": ["E-", "G-"],
+    "拍摄剪辑": ["S-01", "S-02", "D-"],
+    "分析能力": ["G-"],
+}
+
+GOAL_MAP = {
+    "涨粉": [("G-01", True), ("G-", False)],
+    "接广告": [("D-04", True), ("G-02", True)],
+    "找工作作品集": [("S-", False), ("G-", False)],
+    "记录生活": [("E-", False), ("S-01", True)],
+}
+
 
 def load_index() -> list[dict]:
     with INDEX_PATH.open(encoding="utf-8") as f:
@@ -28,103 +78,185 @@ def load_all_posts() -> list[dict]:
     return posts
 
 
+def scoring_weights_doc() -> str:
+    return (
+        f"兴趣命中 +{SCORE_INTEREST}/项｜技能命中 +{SCORE_SKILL}/项｜"
+        f"目标命中 +{SCORE_GOAL_EXACT}（精确）/+{SCORE_GOAL_PREFIX}（赛道族）｜"
+        f"身份×时间契合 +3～+15｜关键词 +{SCORE_KEYWORD}/词"
+    )
+
+
 def library_summary() -> str:
     lines = []
     for post in load_all_posts():
+        ti = post.get("time_investment", {})
         lines.append(
             f"- **{post['display_name']}**（{post['category']}）"
             f"｜子风格：{post['id']} {post['substyle_name']}"
             f"｜内容形态：{post['content_type']}"
             f"｜对标：{post['blogger_type']}"
             f"｜适合：{post['target_audience']}"
+            f"｜时间：每周 {ti.get('weekly_hours', '?')}h / 投入 {ti.get('level', '?')}"
             f"｜匹配词：{', '.join(post['match_keywords'])}"
         )
     return "\n".join(lines)
 
 
-def score_post_for_profile(post: dict, profile: dict) -> int:
-    """规则匹配分，演示模式与无 API 时的粗排。"""
-    score = 0
-    blob = " ".join(
+def _profile_match_blob(profile: dict) -> str:
+    """关键词匹配文本：兴趣、技能、目标及补充说明（不含身份下拉）。"""
+    return " ".join(
         [
-            profile["identity"],
-            profile["identity_extra"],
             " ".join(profile["interests"]),
             profile["interest_extra"],
             " ".join(profile["skills"]),
             profile["skill_extra"],
             " ".join(profile["goals"]),
             profile["goal_extra"],
+            profile["identity_extra"],
         ]
     ).lower()
 
+
+def _identity_time_score(profile: dict, post: dict) -> tuple[int, str]:
+    capacity = IDENTITY_TIME_CAPACITY.get(profile["identity"], "适中")
+    level = post.get("time_investment", {}).get("level", "中")
+    pts = TIME_FIT_SCORE.get((capacity, level), 8)
+    capacity_label = {"充裕": "较充裕", "适中": "适中", "紧张": "较紧张"}[capacity]
+    note = f"身份「{profile['identity']}」可投入时间{capacity_label}，与该赛道「{level}」时间投入契合（+{pts}）"
+    return pts, note
+
+
+def score_post_with_breakdown(post: dict, profile: dict) -> tuple[int, dict]:
+    breakdown: dict = {
+        "interest": 0,
+        "skill": 0,
+        "goal": 0,
+        "identity_time": 0,
+        "keyword": 0,
+        "hits": {
+            "interests": [],
+            "skills": [],
+            "goals": [],
+            "keywords": [],
+        },
+        "identity_time_note": "",
+    }
+    blob = _profile_match_blob(profile)
+
     for kw in post.get("match_keywords", []):
         if kw.lower() in blob:
-            score += 12
+            breakdown["keyword"] += SCORE_KEYWORD
+            breakdown["hits"]["keywords"].append(kw)
 
-    identity_map = {
-        "学生": ["学生", "平价", "校园", "实习", "四级", "备考"],
-        "上班族": ["通勤", "打工人", "办公", "职场"],
-        "转行": ["转行", "迷茫", "焦虑", "方向"],
-        "自由职业": ["副业", "起号", "自媒体", "运营"],
-    }
-    for hint in identity_map.get(profile["identity"], []):
-        if hint in blob or any(hint in k for k in post.get("match_keywords", [])):
-            score += 4
-
-    interest_map = {
-        "穿搭": ["D-"],
-        "美妆": ["D-"],
-        "学习成长": ["G-", "S-", "E-"],
-        "副业赚钱": ["G-"],
-        "情绪表达": ["E-"],
-        "Vlog生活": ["S-01", "S-02", "D-"],
-    }
     for interest in profile["interests"]:
-        prefixes = interest_map.get(interest, [])
+        prefixes = INTEREST_MAP.get(interest, [])
         if any(post["id"].startswith(p) for p in prefixes):
-            score += 8
+            breakdown["interest"] += SCORE_INTEREST
+            breakdown["hits"]["interests"].append(interest)
 
-    skill_map = {
-        "写作能力": ["G-", "E-"],
-        "审美能力": ["D-"],
-        "表达能力": ["E-", "G-"],
-        "拍摄剪辑": ["S-01", "S-02", "D-"],
-        "分析能力": ["G-"],
-    }
     for skill in profile["skills"]:
-        prefixes = skill_map.get(skill, [])
+        prefixes = SKILL_MAP.get(skill, [])
         if any(post["id"].startswith(p) for p in prefixes):
-            score += 8
+            breakdown["skill"] += SCORE_SKILL
+            breakdown["hits"]["skills"].append(skill)
 
-    goal_map = {
-        "涨粉": ["G-01", "D-01", "D-02"],
-        "接广告": ["D-04", "G-02"],
-        "找工作作品集": ["S-", "G-"],
-        "记录生活": ["E-", "D-", "S-01"],
-    }
     for goal in profile["goals"]:
-        ids = goal_map.get(goal, [])
-        if any(post["id"].startswith(i.replace("-", "")) or post["id"] == i for i in ids):
-            score += 6
-        if post["id"] in ids:
-            score += 10
+        entries = GOAL_MAP.get(goal, [])
+        matched = False
+        for gid, exact in entries:
+            if exact and post["id"] == gid:
+                breakdown["goal"] += SCORE_GOAL_EXACT
+                breakdown["hits"]["goals"].append(goal)
+                matched = True
+                break
+            if not exact and gid.endswith("-") and post["id"].startswith(gid):
+                breakdown["goal"] += SCORE_GOAL_PREFIX
+                breakdown["hits"]["goals"].append(goal)
+                matched = True
+                break
+        if not matched and goal in blob:
+            breakdown["goal"] += SCORE_KEYWORD
+            breakdown["hits"]["goals"].append(goal)
 
-    return score
+    it_score, it_note = _identity_time_score(profile, post)
+    breakdown["identity_time"] = it_score
+    breakdown["identity_time_note"] = it_note
+
+    total = (
+        breakdown["interest"]
+        + breakdown["skill"]
+        + breakdown["goal"]
+        + breakdown["identity_time"]
+        + breakdown["keyword"]
+    )
+    breakdown["total"] = total
+    return total, breakdown
+
+
+def score_post_for_profile(post: dict, profile: dict) -> int:
+    total, _ = score_post_with_breakdown(post, profile)
+    return total
+
+
+def build_match_reason(profile: dict, post: dict, breakdown: dict) -> str:
+    """生成推荐理由：仅展示兴趣、目标、补充词（不展示加分与身份时间）。"""
+    basis_parts: list[str] = []
+    hits = breakdown.get("hits", {})
+    if hits.get("interests"):
+        basis_parts.append(f"兴趣「{'、'.join(hits['interests'])}」")
+    if hits.get("goals"):
+        basis_parts.append(f"目标「{'、'.join(dict.fromkeys(hits['goals']))}」")
+    if hits.get("keywords"):
+        kw_show = "、".join(hits["keywords"][:3])
+        basis_parts.append(f"补充词「{kw_show}」")
+
+    if basis_parts:
+        lead = f"匹配依据：{'；'.join(basis_parts)}。"
+    else:
+        lead = ""
+
+    return f"{lead}{post['beginner_friendly_reason']}"
+
+
+def format_time_investment_line(post: dict) -> str:
+    ti = post.get("time_investment", {})
+    if not ti:
+        return "每周投入待补充"
+    return (
+        f"每周约 {ti.get('weekly_hours', '—')} 小时"
+        f"｜冷启动 {ti.get('ramp_weeks', '—')} 周"
+        f"｜沉没成本：{ti.get('sunk_cost', '—')}"
+    )
+
+
+def format_recommendation_block(profile: dict, post: dict, rank: int) -> str:
+    return f"""### 🎯 推荐 {rank}：{post['display_name']}
+* **匹配度**：{post['match_pct']}%
+* **子风格**：{post['id']} {post['substyle_name']}
+* **推荐理由**：{post.get('match_reason', build_match_reason(profile, post, post.get('score_breakdown', {})))}
+* **时间投入**：{format_time_investment_line(post)}
+* **起号难度**：{post['difficulty']}
+* **成长速度**：{post['growth_speed']}
+* **内容形态提示**：{post['content_type_hint']}
+* **下一步**：点击下方「生成内容模板」"""
 
 
 def recommend_top3(profile: dict) -> list[dict]:
-    ranked = sorted(
-        load_all_posts(),
-        key=lambda p: score_post_for_profile(p, profile),
-        reverse=True,
-    )
-    top = ranked[:3]
-    max_score = score_post_for_profile(top[0], profile) if top else 1
-    for i, post in enumerate(top):
-        raw = score_post_for_profile(post, profile)
-        post = dict(post)
-        post["match_score"] = raw
-        post["match_pct"] = min(98, max(62, 70 + raw - (max_score - raw) * 2) - i * 4)
-        top[i] = post
-    return top
+    scored: list[tuple[dict, int, dict]] = []
+    for post in load_all_posts():
+        raw, breakdown = score_post_with_breakdown(post, profile)
+        scored.append((post, raw, breakdown))
+
+    scored.sort(key=lambda x: x[1], reverse=True)
+    top = scored[:3]
+    max_score = top[0][1] if top else 1
+
+    result = []
+    for i, (post, raw, breakdown) in enumerate(top):
+        enriched = dict(post)
+        enriched["match_score"] = raw
+        enriched["score_breakdown"] = breakdown
+        enriched["match_reason"] = build_match_reason(profile, enriched, breakdown)
+        enriched["match_pct"] = min(98, max(62, 70 + raw - (max_score - raw) * 2) - i * 4)
+        result.append(enriched)
+    return result

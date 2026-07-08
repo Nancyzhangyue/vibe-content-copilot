@@ -1,6 +1,6 @@
 """LLM Prompt 模板。"""
 
-from core.library import library_summary
+from core.library import library_summary, scoring_weights_doc
 from core.profile import profile_to_text
 from core.prompt_constants import ANALYZE_PROMPT, BENCHMARK_ANALYZE_PROMPT
 
@@ -18,12 +18,14 @@ __all__ = [
 def _posts_summary(posts: list[dict]) -> str:
     lines = []
     for post in posts:
+        ti = post.get("time_investment", {})
         lines.append(
             f"- **{post['display_name']}**（{post['id']} {post['substyle_name']}）"
             f"｜难度 {post['difficulty']}｜成长 {post['growth_speed']}"
+            f"｜时间 {ti.get('level', '?')} / 每周 {ti.get('weekly_hours', '?')}h"
+            f"｜沉没成本：{ti.get('sunk_cost', '—')}"
             f"｜适合：{post['target_audience']}"
             f"｜新手友好：{post['beginner_friendly_reason']}"
-            f"｜匹配词：{', '.join(post.get('match_keywords', []))}"
         )
     return "\n".join(lines)
 
@@ -37,6 +39,8 @@ def build_workflow_recommend_prompt(profile: dict, top3: list[dict]) -> str:
 
 【平台】小红书图文笔记为主。
 
+【规则权重】{scoring_weights_doc()}
+
 【候选 Top3（已通过检索+规则打分）】
 {_posts_summary(top3)}
 
@@ -48,7 +52,8 @@ def build_workflow_recommend_prompt(profile: dict, top3: list[dict]) -> str:
 ### 🎯 推荐 1：[候选中的 display_name]
 * **匹配度**：（百分比，60-98）
 * **子风格**：（ID + 名称）
-* **推荐理由**：（结合用户画像 + 该赛道新手友好理由，2-3句）
+* **推荐理由**：（仅写明兴趣、目标、补充词，2-3句；勿写加分数字、勿写身份时间）
+* **时间投入**：（每周小时、冷启动、沉没成本）
 * **起号难度**：低 / 中 / 高
 * **成长速度**：快 / 中 / 慢
 * **内容形态提示**：（图文能做什么、什么适合视频补充）
@@ -110,6 +115,9 @@ def build_recommend_prompt(profile: dict) -> str:
 
 【平台】小红书图文笔记为主。
 
+【规则权重】{scoring_weights_doc()}
+身份用途：学生/自由职业=时间较充裕；上班族=时间较紧张；转行=适中。
+
 【官方赛道库】
 {library_summary()}
 
@@ -121,7 +129,8 @@ def build_recommend_prompt(profile: dict) -> str:
 ### 🎯 推荐 1：[库中的 display_name]
 * **匹配度**：（百分比，60-98）
 * **子风格**：（ID + 名称）
-* **推荐理由**：（结合用户画像 + 该赛道新手友好理由，2-3句）
+* **推荐理由**：（仅写明兴趣、目标、补充词，2-3句；勿写加分数字、勿写身份时间）
+* **时间投入**：（每周小时、冷启动、沉没成本，来自库中 time_investment）
 * **起号难度**：低 / 中 / 高
 * **成长速度**：快 / 中 / 慢
 * **内容形态提示**：（图文能做什么、什么适合视频补充）

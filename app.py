@@ -63,11 +63,11 @@ def run_main_flow(
         st.markdown('<p class="vcc-form-panel-label">基础信息</p>', unsafe_allow_html=True)
         identity = st.selectbox("身份", IDENTITY_OPTIONS, index=0)
         identity_extra = st.text_input("身份补充（可选）", placeholder="例：大四会计，最近在学 AI")
-        interests = st.multiselect("兴趣（多选）", INTEREST_OPTIONS, default=["穿搭"])
+        interests = st.multiselect("兴趣（多选）", INTEREST_OPTIONS, default=[])
         interest_extra = st.text_input("其他兴趣（可选）", placeholder="例：旅游、摄影")
     with c2:
         st.markdown('<p class="vcc-form-panel-label">能力与目标</p>', unsafe_allow_html=True)
-        skills = st.multiselect("技能 / 优势（多选）", SKILL_OPTIONS, default=["审美能力"])
+        skills = st.multiselect("技能 / 优势（多选）", SKILL_OPTIONS, default=[])
         skill_extra = st.text_input("其他技能（可选）", placeholder="例：Excel、拍照")
         goals = st.multiselect("内容目标（多选）", GOAL_OPTIONS, default=["涨粉"])
         goal_extra = st.text_input("其他目标（可选）", placeholder="例：建立个人品牌")

@@ -2,25 +2,16 @@
 
 from __future__ import annotations
 
-from core.library import recommend_top3
-from core.profile import profile_display_name, profile_to_text
+from core.library import format_recommendation_block, recommend_top3, scoring_weights_doc
+from core.profile import profile_display_name
 
 
 def demo_recommend_markdown(profile: dict) -> str:
     top3 = recommend_top3(profile)
-    blocks = []
-    for i, post in enumerate(top3, 1):
-        blocks.append(
-            f"""### 🎯 推荐 {i}：{post['display_name']}
-* **匹配度**：{post['match_pct']}%
-* **子风格**：{post['id']} {post['substyle_name']}
-* **推荐理由**：你的画像「{profile_to_text(profile).split(chr(10))[0]}」与「{post['display_name']}」高度契合。{post['beginner_friendly_reason']}
-* **起号难度**：{post['difficulty']}
-* **成长速度**：{post['growth_speed']}
-* **内容形态提示**：{post['content_type_hint']}
-* **下一步**：点击下方「生成内容模板」"""
-        )
-    blocks.append("\n> 💡 演示模式：基于规则匹配。接入 API 后可获得更精细的 AI 推荐。")
+    blocks = [format_recommendation_block(profile, post, i) for i, post in enumerate(top3, 1)]
+    blocks.append(
+        f"\n> 💡 演示模式：规则权重 — {scoring_weights_doc()}。接入 API 后可获得更精细的 AI 推荐。"
+    )
     return "\n\n".join(blocks)
 
 
