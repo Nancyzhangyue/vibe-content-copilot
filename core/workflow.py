@@ -146,7 +146,7 @@ def run_recommend_workflow(
 
     candidates = retrieve_candidates(profile)
     cand_ids = ", ".join(p["id"] for p in candidates)
-    steps.append(WorkflowStep("① 检索库", "ok", f"16 篇 → Top{len(candidates)} 候选（{cand_ids}）"))
+    steps.append(WorkflowStep("① 检索库", "ok", f"{len(load_all_posts())} 篇 → Top{len(candidates)} 候选（{cand_ids}）"))
 
     top3 = recommend_top3(profile)
     top3_ids = ", ".join(f"{p['id']}({p.get('match_pct', '?')}%)" for p in top3)

@@ -5,6 +5,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from core.coverage import build_coverage_note, match_strength
+from core.feedback import feedback_boost
+
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 INDEX_PATH = DATA_DIR / "index.json"
 POSTS_DIR = DATA_DIR / "posts"
@@ -37,26 +40,33 @@ TIME_FIT_SCORE = {
 
 INTEREST_MAP = {
     "穿搭": ["D-"],
-    "美妆": ["D-"],
-    "学习成长": ["G-", "S-", "E-"],
-    "副业赚钱": ["G-"],
+    "美妆": ["B-", "D-"],
+    "学习成长": ["G-", "S-", "E-", "W-"],
+    "副业赚钱": ["G-", "W-"],
     "情绪表达": ["E-"],
-    "Vlog生活": ["S-01", "S-02", "D-"],
+    "Vlog生活": ["S-01", "S-02", "H-", "F-", "T-"],
+    "宠物": ["S-01", "E-", "H-01"],
+    "美食探店": ["F-"],
+    "家居生活": ["H-"],
+    "职场干货": ["W-", "G-", "S-03"],
+    "IP文创": ["G-", "E-", "D-04"],
+    "健身减脂": ["K-"],
+    "旅行攻略": ["T-"],
 }
 
 SKILL_MAP = {
-    "写作能力": ["G-", "E-"],
-    "审美能力": ["D-"],
-    "表达能力": ["E-", "G-"],
-    "拍摄剪辑": ["S-01", "S-02", "D-"],
-    "分析能力": ["G-"],
+    "写作能力": ["G-", "E-", "W-", "T-"],
+    "审美能力": ["D-", "B-", "H-"],
+    "表达能力": ["E-", "G-", "W-"],
+    "拍摄剪辑": ["S-01", "S-02", "D-", "F-", "T-", "K-"],
+    "分析能力": ["G-", "W-"],
 }
 
 GOAL_MAP = {
-    "涨粉": [("G-01", True), ("G-", False)],
-    "接广告": [("D-04", True), ("G-02", True)],
-    "找工作作品集": [("S-", False), ("G-", False)],
-    "记录生活": [("E-", False), ("S-01", True)],
+    "涨粉": [("G-01", True), ("G-", False), ("B-01", True), ("F-01", True)],
+    "接广告": [("D-04", True), ("G-02", True), ("B-01", True), ("F-01", True)],
+    "找工作作品集": [("S-", False), ("G-", False), ("W-01", True)],
+    "记录生活": [("E-", False), ("S-01", True), ("H-01", True), ("F-01", True), ("T-01", True)],
 }
 
 
@@ -82,7 +92,7 @@ def scoring_weights_doc() -> str:
     return (
         f"兴趣命中 +{SCORE_INTEREST}/项｜技能命中 +{SCORE_SKILL}/项｜"
         f"目标命中 +{SCORE_GOAL_EXACT}（精确）/+{SCORE_GOAL_PREFIX}（赛道族）｜"
-        f"身份×时间契合 +3～+15｜关键词 +{SCORE_KEYWORD}/词"
+        f"身份×时间契合 +3～+15｜关键词 +{SCORE_KEYWORD}/词｜用户反馈 ±3～±15"
     )
 
 
@@ -189,6 +199,9 @@ def score_post_with_breakdown(post: dict, profile: dict) -> tuple[int, dict]:
         + breakdown["identity_time"]
         + breakdown["keyword"]
     )
+    fb = feedback_boost(post["id"])
+    breakdown["feedback"] = fb
+    total += fb
     breakdown["total"] = total
     return total, breakdown
 
@@ -199,7 +212,7 @@ def score_post_for_profile(post: dict, profile: dict) -> int:
 
 
 def build_match_reason(profile: dict, post: dict, breakdown: dict) -> str:
-    """生成推荐理由：仅展示兴趣、目标、补充词（不展示加分与身份时间）。"""
+    """生成推荐理由：兴趣/目标/补充词 + 覆盖说明（不展示加分与身份时间）。"""
     basis_parts: list[str] = []
     hits = breakdown.get("hits", {})
     if hits.get("interests"):
@@ -213,9 +226,13 @@ def build_match_reason(profile: dict, post: dict, breakdown: dict) -> str:
     if basis_parts:
         lead = f"匹配依据：{'；'.join(basis_parts)}。"
     else:
-        lead = ""
+        lead = "匹配依据：综合画像最接近本条赛道结构。"
 
-    return f"{lead}{post['beginner_friendly_reason']}"
+    raw = breakdown.get("total", 0) - breakdown.get("feedback", 0)
+    coverage = build_coverage_note(profile, post, breakdown, raw)
+    coverage_bit = f" {coverage}" if coverage else ""
+
+    return f"{lead}{post['beginner_friendly_reason']}{coverage_bit}"
 
 
 def format_time_investment_line(post: dict) -> str:
@@ -230,15 +247,17 @@ def format_time_investment_line(post: dict) -> str:
 
 
 def format_recommendation_block(profile: dict, post: dict, rank: int) -> str:
+    strength = match_strength(post.get("score_breakdown", {}), post.get("match_score", 0))
+    fit_label = {"强": "高", "中": "中", "弱": "最接近"}[strength]
     return f"""### 🎯 推荐 {rank}：{post['display_name']}
-* **匹配度**：{post['match_pct']}%
+* **匹配度**：{post['match_pct']}%（{fit_label}）
 * **子风格**：{post['id']} {post['substyle_name']}
 * **推荐理由**：{post.get('match_reason', build_match_reason(profile, post, post.get('score_breakdown', {})))}
 * **时间投入**：{format_time_investment_line(post)}
 * **起号难度**：{post['difficulty']}
 * **成长速度**：{post['growth_speed']}
 * **内容形态提示**：{post['content_type_hint']}
-* **下一步**：点击下方「生成内容模板」"""
+* **下一步**：点击下方「生成内容模板」，或反馈是否适合"""
 
 
 def recommend_top3(profile: dict) -> list[dict]:

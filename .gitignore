@@ -2,3 +2,6 @@ venv/
 __pycache__/
 .env
 .streamlit/secrets.toml
+# 本地开发可复制为 .streamlit/secrets.toml（勿提交 Token）
+# GITHUB_FEEDBACK_TOKEN = "ghp_xxx"
+# GITHUB_FEEDBACK_REPO = "Nancyzhangyue/vibe-content-copilot"

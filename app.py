@@ -1,6 +1,8 @@
 import streamlit as st
 
 from core.demo import demo_recommend_markdown, demo_template_markdown
+from core.feedback import feedback_summary, record_feedback
+from core.coverage import build_step2_coverage_banner
 from core.library import load_post, recommend_top3
 from core.llm import PROVIDER_PRESETS, call_llm, friendly_api_error
 from core.profile import (
@@ -47,6 +49,21 @@ def _render_workflow_log(steps) -> None:
         st.markdown("\n\n".join(lines))
 
 
+def _refresh_recommendations_after_feedback(profile: dict, demo_mode: bool) -> None:
+    """反馈后重算 Top3；演示模式同步更新推荐文案。"""
+    st.session_state.top3 = recommend_top3(profile)
+    if demo_mode or not st.session_state.get("recommendations_from_llm"):
+        st.session_state.recommendations_md = demo_recommend_markdown(profile)
+
+
+def _handle_track_feedback(post_id: str, suitable: bool, profile: dict, demo_mode: bool) -> None:
+    record_feedback(post_id, suitable)
+    st.session_state.feedback_votes[post_id] = "suitable" if suitable else "unsuitable"
+    _refresh_recommendations_after_feedback(profile, demo_mode)
+    label = "适合" if suitable else "不适合"
+    st.toast(f"已记录「{label}」，排序权重已更新", icon="✅" if suitable else "💬")
+
+
 def run_main_flow(
     demo_mode: bool,
     api_key: str,
@@ -64,7 +81,10 @@ def run_main_flow(
         identity = st.selectbox("身份", IDENTITY_OPTIONS, index=0)
         identity_extra = st.text_input("身份补充（可选）", placeholder="例：大四会计，最近在学 AI")
         interests = st.multiselect("兴趣（多选）", INTEREST_OPTIONS, default=[])
-        interest_extra = st.text_input("其他兴趣（可选）", placeholder="例：旅游、摄影")
+        interest_extra = st.text_input(
+            "其他兴趣（可选）",
+            placeholder="例：宠物、IP文创、旅游（库外方向也会尝试最接近匹配）",
+        )
     with c2:
         st.markdown('<p class="vcc-form-panel-label">能力与目标</p>', unsafe_allow_html=True)
         skills = st.multiselect("技能 / 优势（多选）", SKILL_OPTIONS, default=[])
@@ -82,6 +102,7 @@ def run_main_flow(
         st.session_state.selected_post_id = None
         st.session_state.templates_md = None
         st.session_state.workflow_log = []
+        st.session_state.feedback_votes = {}
 
         if use_workflow:
             if not demo_mode and not api_key.strip():
@@ -94,12 +115,14 @@ def run_main_flow(
                         )
                         st.session_state.top3 = result.top3
                         st.session_state.recommendations_md = result.markdown
+                        st.session_state.recommendations_from_llm = not demo_mode
                         st.session_state.workflow_log = result.steps
                     except Exception as e:
                         st.error(friendly_api_error(e))
                         st.stop()
         elif demo_mode:
             st.session_state.recommendations_md = demo_recommend_markdown(profile)
+            st.session_state.recommendations_from_llm = False
         elif not api_key.strip():
             st.error("请填入 API Key，或开启侧边栏「演示模式」")
         else:
@@ -110,6 +133,7 @@ def run_main_flow(
                         "你只从给定的官方赛道库中推荐，不编造新赛道。",
                         build_recommend_prompt(profile),
                     )
+                    st.session_state.recommendations_from_llm = True
                 except Exception as e:
                     st.error(friendly_api_error(e))
                     st.stop()
@@ -124,12 +148,51 @@ def run_main_flow(
         with st.expander("📋 你的画像摘要", expanded=False):
             st.markdown(profile_to_text(st.session_state.profile))
         _render_workflow_log(st.session_state.get("workflow_log"))
+        banner = build_step2_coverage_banner(st.session_state.profile, st.session_state.top3)
+        if banner:
+            st.markdown(banner)
         if st.session_state.recommendations_md:
             st.markdown(st.session_state.recommendations_md)
+        if st.session_state.get("recommendations_from_llm"):
+            st.caption("💬 卡片排序会随你的「适合/不适合」反馈更新；上方详细文案为首次生成结果。")
         st.markdown("**选择一条赛道，生成可写模板**")
+        votes = st.session_state.get("feedback_votes", {})
         for rank, post in enumerate(st.session_state.top3, 1):
             st.markdown(track_card_html(rank, post), unsafe_allow_html=True)
-            if st.button(f"✨ 选 #{rank} → 生成模板", key=f"pick_{post['id']}"):
+            fb_hint = feedback_summary(post["id"])
+            if fb_hint:
+                st.caption(f"社区反馈 {fb_hint}")
+            c_pick, c_ok, c_no = st.columns([2, 1, 1])
+            with c_pick:
+                pick = st.button(f"✨ 选 #{rank} → 生成模板", key=f"pick_{post['id']}", use_container_width=True)
+            with c_ok:
+                voted = votes.get(post["id"])
+                if st.button(
+                    "👍 适合",
+                    key=f"ok_{post['id']}",
+                    use_container_width=True,
+                    disabled=voted == "suitable",
+                ):
+                    _handle_track_feedback(
+                        post["id"], True, st.session_state.profile, demo_mode,
+                    )
+                    st.rerun()
+            with c_no:
+                if st.button(
+                    "👎 不适合",
+                    key=f"no_{post['id']}",
+                    use_container_width=True,
+                    disabled=voted == "unsuitable",
+                ):
+                    _handle_track_feedback(
+                        post["id"], False, st.session_state.profile, demo_mode,
+                    )
+                    st.rerun()
+            if voted == "suitable":
+                st.caption("已标记为适合 ✓")
+            elif voted == "unsuitable":
+                st.caption("已标记为不适合，同类推荐会降权")
+            if pick:
                 selected = load_post(post["id"])
                 if use_workflow:
                     if not demo_mode and not api_key.strip():
@@ -403,6 +466,10 @@ if "pm_content" not in st.session_state:
     st.session_state.pm_content = ""
 if "workflow_log" not in st.session_state:
     st.session_state.workflow_log = []
+if "feedback_votes" not in st.session_state:
+    st.session_state.feedback_votes = {}
+if "recommendations_from_llm" not in st.session_state:
+    st.session_state.recommendations_from_llm = False
 if "active_view" not in st.session_state:
     st.session_state.active_view = "创作者路径"
 
